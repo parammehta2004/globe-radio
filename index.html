@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Globe radio</title>
+<meta name="claude:search" content="A spinning 3D globe of live radio stations. Tap a dot or drag the earth under the centre ring to tune in to whatever is broadcasting there, from more than twenty thousand stations. Dark night-sky look with glowing station dots, crisp country borders, live day and night shading, favourites, genres, search and a wander mode that hops between countries. Similar to an interactive world radio map.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&family=Unbounded:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#04090d;--panel:#0a171d;--card:#10232b;--line:#1c3640;--ink:#ecf5f4;--dim:#93adb0;--acc:#ff5d73;--sup:#3fd0c9;--pw:390px;--bar:84px;--sheet:0px}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 "Schibsted Grotesk",system-ui,sans-serif;overflow:hidden}
+button,input{font:inherit;color:inherit}
+::selection{background:var(--acc);color:#1a0509}
+input{caret-color:var(--acc)}
+#list{scrollbar-color:var(--line) transparent}
+.lab,#gscore{font-variant-numeric:tabular-nums}
+button{background:none;border:0;cursor:pointer;border-radius:12px;min-height:44px;min-width:44px;display:inline-grid;place-items:center}
+button:hover{background:#ffffff12}
+:focus-visible{outline:2px solid var(--sup);outline-offset:2px}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#stage{position:fixed;left:0;top:0;right:var(--pw);bottom:calc(var(--bar) + var(--sheet));background:radial-gradient(circle at 50% 45%,#0b2129 0,#04090d 70%)}
+#globe{position:absolute;inset:0;z-index:0}
+#stage>:not(#globe){z-index:1}
+#reticle{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px;border-radius:50%;border:2px dashed #fff9;box-shadow:0 0 0 1px #0008,inset 0 0 0 1px #0006;pointer-events:none;transition:transform .3s}
+#reticle::after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff}
+#reticle.hit{border-style:solid;border-color:#fff}
+body.playing #reticle.hit{border-color:var(--acc);transform:scale(1.08)}
+#tip{position:absolute;left:0;top:0;z-index:2;pointer-events:none;background:#04090de6;border:1px solid var(--line);color:var(--ink);font-size:14px;font-weight:600;padding:5px 10px;border-radius:8px;white-space:nowrap}
+#tip[hidden]{display:none}
+.note{margin:6px 10px 10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;color:var(--dim);font-size:14px;list-style:none}
+#top{position:absolute;left:16px;top:16px;right:16px;display:grid;gap:10px;pointer-events:none}
+#top>*{pointer-events:auto}
+#brand{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font:700 28px/1.05 Unbounded,system-ui,sans-serif;margin:0;letter-spacing:-.01em}
+h1 span{color:var(--acc)}
+#search{display:flex;align-items:center;gap:6px;background:#0a171de6;border:1px solid var(--line);border-radius:14px;padding:0 4px 0 12px;max-width:420px}
+#q{flex:1;background:none;border:0;outline:0;font-size:16px;height:44px}
+#q::placeholder{color:var(--dim)}
+#genres{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;max-width:100%;padding-bottom:2px}
+#genres button{flex:none;min-height:36px;padding:0 14px;border-radius:99px;background:#0a171de6;border:1px solid var(--line);font-size:14px;font-weight:500}
+#genres button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#1a0509}
+#hint{position:absolute;left:50%;top:calc(50% + 44px);transform:translateX(-50%);font-size:14px;color:var(--dim);background:#04090dcc;padding:4px 12px;border-radius:99px;pointer-events:none;white-space:nowrap;transition:opacity .4s}
+#tools{position:absolute;right:12px;bottom:12px;display:grid;gap:6px}
+#tools button{background:#0a171de6;border:1px solid var(--line)}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:9;text-align:center;transition:opacity .6s}
+#loading>div{padding:0 24px;max-width:520px}
+#loading p{color:var(--dim);margin:8px 0 0;text-wrap:pretty}
+#loading.ready{background:#04090dad}
+#loading.done{opacity:0;pointer-events:none}
+#panel{position:fixed;top:0;right:0;bottom:var(--bar);width:var(--pw);background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column}
+#head{padding:20px 20px 12px;border-bottom:1px solid var(--line)}
+#pname{font:700 22px/1.15 Unbounded,system-ui,sans-serif;margin:0 0 4px;overflow-wrap:anywhere}
+#pmeta{margin:0;color:var(--dim);font-size:14px}
+#tabs{display:flex;gap:2px;padding:10px 12px 0;overflow-x:auto;scrollbar-width:none}
+#tabs button{flex:none;min-height:38px;padding:0 10px;font-size:14px;font-weight:600;color:var(--dim);border-radius:10px}
+#tabs button[aria-selected=true]{color:var(--ink);background:var(--card)}
+#tabs #sheetBtn{margin-left:auto;display:none}
+#list{list-style:none;margin:0;padding:8px 10px 16px;overflow-y:auto;flex:1}
+#list li{margin:0}
+.row{width:100%;display:flex;align-items:center;gap:12px;padding:8px 10px;text-align:left;border-radius:12px}
+.row.on{background:var(--card);box-shadow:inset 0 0 0 1px #ff5d7380}
+.logo{position:relative;flex:none;width:42px;height:42px;border-radius:10px;display:grid;place-items:center;font:700 15px Unbounded,sans-serif;color:#04090d;overflow:hidden}
+.logo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#fff}
+.txt{display:grid;flex:1}
+.txt b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.txt small{color:var(--dim);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.heart{color:var(--acc);flex:none}
+.heart svg{width:16px;height:16px;fill:currentColor}
+.sec{margin:14px 10px 6px;font-size:13px;font-weight:600;color:var(--dim)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 10px}
+.chips button{min-height:36px;padding:0 12px;border-radius:99px;background:var(--card);font-size:14px;white-space:nowrap;display:inline-flex;gap:6px;align-items:center}
+.chips small{color:var(--dim)}
+.empty{padding:24px 12px;color:var(--dim)}
+#foot{padding:10px 20px 14px;border-top:1px solid var(--line);font-size:13px;color:var(--dim)}
+#foot a{color:var(--sup)}
+#bar{position:fixed;left:0;right:0;bottom:0;height:var(--bar);background:#071116;border-top:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:0 16px}
+#now{display:flex;align-items:center;gap:12px;flex:1 1 0}
+#now .logo{width:52px;height:52px;border-radius:12px}
+#nname{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#nwhere{color:var(--dim);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ctl{display:flex;align-items:center;gap:4px}
+#play{width:58px;height:58px;border-radius:50%;background:var(--acc);color:#1a0509}
+#play:hover{background:#ff7c8e}
+#play svg{width:26px;height:26px;fill:currentColor;stroke:none}
+#extra{display:flex;align-items:center;gap:2px;flex:1 1 0;justify-content:flex-end}
+#extra button[aria-pressed=true]{color:var(--sup)}
+#fav[aria-pressed=true]{color:var(--acc)}
+#fav[aria-pressed=true] svg{fill:currentColor}
+.lab{font-size:12px;font-weight:700;margin-left:2px}
+#vol{width:110px;accent-color:var(--acc);height:44px}
+#eq{display:flex;align-items:flex-end;gap:3px;height:18px;width:22px;flex:none}
+#eq i{flex:1;background:var(--acc);height:20%;border-radius:2px}
+body.playing #eq i{animation:eq .9s ease-in-out infinite alternate}
+#eq i:nth-child(2){animation-delay:-.3s!important}#eq i:nth-child(3){animation-delay:-.6s!important}#eq i:nth-child(4){animation-delay:-.15s!important}
+@keyframes eq{from{height:15%}to{height:100%}}
+body.tuning #eq i{animation:eq .3s linear infinite alternate;background:var(--dim)}
+#toast{position:fixed;left:50%;bottom:calc(var(--bar) + var(--sheet) + 16px);transform:translate(-50%,20px);background:#e9f4f3;color:#04090d;padding:10px 16px;border-radius:12px;font-weight:600;font-size:15px;opacity:0;pointer-events:none;transition:.25s;max-width:min(560px,calc(100vw - 32px));z-index:5;overflow-wrap:anywhere}
+#toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.lbl{color:#fff;font-size:12px;font-weight:600;text-shadow:0 1px 3px #000,0 0 8px #000;pointer-events:none;white-space:nowrap;transform:translate(8px,-50%)}
+.flag{width:20px;height:15px;border-radius:3px;vertical-align:-1px;margin-right:6px;object-fit:cover;box-shadow:0 0 0 1px #0004}
+#pname .flag{width:28px;height:21px;vertical-align:-2px;margin-right:8px}
+.pass{display:flex;flex-wrap:wrap;gap:6px;padding:0 10px}
+.pass .flag{width:30px;height:22px;margin:0}
+#tools button[aria-pressed=true]{background:var(--sup);color:#04090d;border-color:var(--sup)}
+#start{margin-top:22px;display:grid;gap:10px;justify-items:center}
+#start[hidden]{display:none}
+#go{min-height:56px;padding:0 28px;border-radius:99px;background:var(--acc);color:#1a0509;font-weight:700;font-size:17px;display:inline-flex;gap:10px;align-items:center}
+#go svg{fill:currentColor;stroke:none}
+#look{color:var(--dim);font-size:15px;text-decoration:underline;padding:0 12px}
+#game{position:absolute;left:50%;top:150px;transform:translateX(-50%);width:min(420px,calc(100% - 32px));background:#0a171df2;border:1px solid var(--line);border-radius:18px;padding:16px;text-align:center;z-index:3}
+#game[hidden]{display:none}
+#game h2{font:700 20px/1.2 Unbounded,system-ui,sans-serif;margin:0 0 4px}
+#game p{margin:0 0 12px;color:var(--dim);font-size:14px}
+#opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#opts button{background:var(--card);border:1px solid var(--line);padding:6px 10px;font-weight:600;font-size:15px;justify-content:start;display:flex;align-items:center;text-align:left}
+#opts button.right{background:#1f6b4a;border-color:#3fd09a}
+#opts button.wrong{background:#6b1f2b;border-color:var(--acc)}
+#gameFoot{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:14px;color:var(--dim)}
+#gameFoot button{min-height:40px;padding:0 14px;background:var(--card);font-weight:600;color:var(--ink)}
+@media (max-width:820px){
+ :root{--pw:0px;--sheet:42dvh;--bar:124px}
+ body.min{--sheet:58px}
+ #panel{top:auto;left:0;width:auto;height:var(--sheet);bottom:var(--bar);border-left:0;border-top:1px solid var(--line);border-radius:18px 18px 0 0}
+ #head{padding:10px 16px 8px}
+ #pname{font-size:20px}
+ #tabs #sheetBtn{display:inline-grid}
+ body.min #head,body.min #list,body.min #foot{display:none}
+ #foot{display:none}
+ #bar{flex-wrap:wrap;align-content:center;row-gap:4px;padding:6px 12px}
+ #now{flex:1 1 0}
+ #now .logo{width:44px;height:44px}
+ #eq{display:none}
+ #play{width:52px;height:52px}
+ #extra{flex:1 1 100%;justify-content:space-between;order:3}
+ #vol{width:90px}
+ h1{font-size:25px}
+ #tools{bottom:8px;right:8px}
+ #hint{display:none}
+ #game{top:auto;bottom:12px}
+ .lbl{display:none}
+}
+@media (prefers-reduced-motion:reduce){#eq i{animation:none!important;height:55%}#reticle,#toast{transition:opacity .2s}body.playing #reticle.hit{transform:none}}
+</style>
+</head>
+<body>
+<div id="loading"><div><h1>Globe <span>radio</span></h1><p id="loadmsg">Tuning in to the planet…</p>
+  <div id="start" hidden><button id="go"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg><span id="golab">Start listening</span></button><button id="look">Just look around</button></div></div></div>
+
+<main id="stage">
+  <div id="globe"></div>
+  <div id="reticle"></div>
+  <div id="hint">Tap a dot, or drag one into the ring, to listen</div>
+  <div id="tip" hidden></div>
+  <div id="top">
+    <div id="brand"><h1>Globe <span>radio</span></h1></div>
+    <form id="search" role="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+      <input id="q" type="search" placeholder="Search stations, cities, countries, genres" autocomplete="off" aria-label="Search">
+      <button id="near" type="button" title="Stations near me" aria-label="Stations near me"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/></svg></button>
+    </form>
+    <div id="genres" aria-label="Genre filter"></div>
+  </div>
+  <div id="game" hidden aria-live="polite">
+    <h2 id="gq">Where in the world is this?</h2>
+    <p id="gsub">Listen, then pick the country.</p>
+    <div id="opts"></div>
+    <div id="gameFoot"><span id="gscore"></span><span><button id="gnext">Skip</button> <button id="gquit">Quit</button></span></div>
+  </div>
+  <div id="tools">
+    <button id="mystery" title="Mystery radio: guess the country (G)" aria-label="Mystery radio game" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.4-2.7 4"/><path d="M12 17.3h.01"/></svg></button>
+    <button id="lock" title="Lock station: explore without changing what plays (L)" aria-label="Lock station" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2" id="shackle"/></svg></button>
+    <button id="zin" title="Zoom in" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button id="zout" title="Zoom out" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+  </div>
+</main>
+
+<aside id="panel">
+  <div id="head"><h2 id="pname">Loading…</h2><p id="pmeta"></p></div>
+  <div id="tabs" role="tablist">
+    <button role="tab" data-tab="here" aria-selected="true">Here</button>
+    <button role="tab" data-tab="live" aria-selected="false">Live now</button>
+    <button role="tab" data-tab="countries" aria-selected="false">Countries</button>
+    <button role="tab" data-tab="favs" aria-selected="false">Favourites</button>
+    <button role="tab" data-tab="recent" aria-selected="false">Journey</button>
+    <button role="tab" data-tab="search" aria-selected="false" hidden>Results</button>
+    <button id="sheetBtn" aria-label="Collapse or expand list"><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button>
+  </div>
+  <ul id="list"></ul>
+  <div id="foot"></div>
+</aside>
+
+<footer id="bar">
+  <div id="now">
+    <span class="logo" id="nlogo" style="background:var(--card)"></span>
+    <div class="txt"><b id="nname">Spin the globe</b><small id="nwhere">Pick a dot, or press play</small></div>
+    <span id="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+  </div>
+  <div id="ctl">
+    <button id="prev" title="Previous station (P)" aria-label="Previous station"><svg viewBox="0 0 24 24"><path d="M19 20 9 12l10-8zM5 19V5"/></svg></button>
+    <button id="play" title="Play / pause (Space)" aria-label="Play"><svg viewBox="0 0 24 24" id="playIcon"><path d="M7 4.5v15l13-7.5z"/></svg></button>
+    <button id="next" title="Next station (N)" aria-label="Next station"><svg viewBox="0 0 24 24"><path d="m5 4 10 8-10 8zM19 5v14"/></svg></button>
+  </div>
+  <div id="extra">
+    <button id="fav" title="Favourite (F)" aria-label="Favourite" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-9.2-9A5 5 0 0 1 12 6a5 5 0 0 1 9.2 5C19 15.6 12 20 12 20z"/></svg></button>
+    <button id="rand" title="Random station anywhere (R)" aria-label="Random station"><svg viewBox="0 0 24 24"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
+    <button id="wander" title="Wander: hop to a new country on a timer (W)" aria-label="Wander mode" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg><span class="lab" id="wlab"></span></button>
+    <button id="sleep" title="Sleep timer" aria-label="Sleep timer" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><span class="lab" id="slab"></span></button>
+    <button id="share" title="Copy link to this station" aria-label="Copy link"><svg viewBox="0 0 24 24"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg></button>
+    <input id="vol" type="range" min="0" max="1" step="0.01" value="0.8" aria-label="Volume">
+  </div>
+</footer>
+<div id="toast" role="status" aria-live="polite"></div>
+<audio id="au" preload="none"></audio>
+
+<script type="module">
+{
+const API = 'https://all.api.radio-browser.info/json';
+const IMG = 'https://unpkg.com/three-globe@2.45.7/example/img/';
+const secure = location.protocol === 'https:';
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem('gr.' + k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('gr.' + k, JSON.stringify(v)); } catch { /* storage off: settings just won't persist */ } }
+};
+const GENRES = [
+  ['all', 'All'], ['pop', 'Pop'], ['rock', 'Rock'], ['jazz', 'Jazz'], ['classical', 'Classical'],
+  ['news', 'News & talk', /news|talk|info/], ['dance', 'Electronic', /electr|dance|house|techno|trance/],
+  ['hiphop', 'Hip hop', /hip ?hop|rap|r&b/], ['chill', 'Chill', /chill|lo-?fi|lounge|ambient|relax/],
+  ['oldies', 'Oldies', /oldies|60s|70s|80s|retro/], ['latin', 'Latin', /latin|salsa|reggaeton|cumbia|bachata/],
+  ['indian', 'Indian', /bollywood|hindi|filmi|tamil|punjabi|telugu|carnatic/], ['country', 'Country'],
+  ['christmas', 'Christmas', /christmas|xmas|navidad|weihnacht|noel/]
+].map(([id, label, re]) => ({ id, label, re: re || new RegExp(id) }));
+
+const S = {
+  all: [], live: [], ring: null, byId: new Map(), places: [], byKey: new Map(), view: [], place: null, cur: null, prevPlace: null,
+  genre: 'all', tab: 'here', q: '', heard: false, token: 0, tries: 0, hops: [],
+  favs: new Set(store.get('favs', [])), recent: store.get('recent', []), passport: new Set(store.get('passport', [])),
+  wanderMin: 0, wanderAt: 0, sleepMin: 0, sleepAt: 0
+};
+const au = $('#au');
+au.volume = store.get('vol', 0.8);
+$('#vol').value = au.volume;
+
+const toastEl = $('#toast');
+let toastT;
+function toast(msg, ms = 3200) {
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => toastEl.classList.remove('show'), ms);
+}
+
+// ---------- sun and time ----------
+function sunPos(d = new Date()) {
+  const day = (Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5;
+  const decl = -23.44 * Math.cos(2 * Math.PI / 365 * (day + 10));
+  const B = 2 * Math.PI * (day - 81) / 364;
+  const eot = 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B);
+  const utc = d.getUTCHours() + d.getUTCMinutes() / 60;
+  const lng = -15 * (utc - 12 + eot / 60);
+  return { lat: decl, lng: ((lng + 540) % 360) - 180, eot };
+}
+function skyAt(lat, lng) {
+  const sun = sunPos(), r = Math.PI / 180, d = new Date();
+  const cosZ = Math.sin(lat * r) * Math.sin(sun.lat * r) + Math.cos(lat * r) * Math.cos(sun.lat * r) * Math.cos((lng - sun.lng) * r);
+  const h = ((d.getUTCHours() + d.getUTCMinutes() / 60 + lng / 15 + sun.eot / 60) % 24 + 24) % 24;
+  const time = String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor(h % 1 * 60)).padStart(2, '0');
+  return `sun time ${time}, ${cosZ > 0.05 ? 'daytime' : cosZ > -0.2 ? 'twilight' : 'night'}`;
+}
+const flag = cc => /^[A-Z]{2}$/.test(cc) ? `<img class="flag" src="https://flagcdn.com/w40/${cc.toLowerCase()}.png" alt="" loading="lazy" onerror="this.remove()">` : '';
+const regionName = new Intl.DisplayNames(['en'], { type: 'region' });
+const niceCountry = (cc, raw) => { try { return /^[A-Z]{2}$/.test(cc) ? regionName.of(cc) : raw; } catch { return raw; } };
+const fmtDate = iso => iso.split('-').reverse().join('-');
+const hue = s => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+const logoHTML = s => `<span class="logo" style="background:hsl(${hue(s.name)} 70% 70%)">${esc(s.name.replace(/[^\p{L}\p{N}]/gu, '').slice(0, 1).toUpperCase() || '•')}${s.logo ? `<img src="${esc(s.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</span>`;
+const heartSVG = '<span class="heart" role="img" aria-label="favourite"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-9.2-9A5 5 0 0 1 12 6a5 5 0 0 1 9.2 5C19 15.6 12 20 12 20z"/></svg></span>';
+
+// ---------- data ----------
+function loadScript(src) {
+  return new Promise((ok, no) => {
+    const el = document.createElement('script');
+    el.src = src; el.onload = ok; el.onerror = () => no(new Error('Could not load ' + src));
+    document.head.append(el);
+  });
+}
+function unit(lat, lng) {
+  const r = Math.PI / 180;
+  return [Math.cos(lat * r) * Math.cos(lng * r), Math.cos(lat * r) * Math.sin(lng * r), Math.sin(lat * r)];
+}
+function buildPlaces(data) {
+  const pl = data.places.map(([lat, lng, city, approx], i) => ({ k: String(i), lat, lng, city, approx: !!approx, st: [], states: {} }));
+  for (const r of data.s) {
+    if (secure && !r[9].startsWith('https:')) continue; // http streams are blocked on https pages
+    const p = pl[r[2]];
+    const s = { id: r[0], name: r[1], k: p.k, lat: p.lat, lng: p.lng, cc: r[3], country: niceCountry(r[3], r[4]), state: r[5], tags: r[6], codec: r[7], kbps: r[8], url: r[9], home: r[10], logo: r[11], votes: r[12] };
+    s.hay = (s.name + ' ' + p.city + ' ' + s.state + ' ' + s.country + ' ' + r[4] + ' ' + s.tags).toLowerCase();
+    S.all.push(s); S.byId.set(s.id, s);
+    p.st.push(s);
+    if (s.state && s.state !== s.country && s.state !== r[4]) p.states[s.state] = (p.states[s.state] || 0) + 1;
+  }
+  for (const p of pl) {
+    if (!p.st.length) continue;
+    p.st.sort((a, b) => b.votes - a.votes);
+    const [top, n] = Object.entries(p.states).sort((a, b) => b[1] - a[1])[0] || [];
+    p.cc = p.st[0].cc; p.country = p.st[0].country;
+    // a dot without a town takes a region name only when most of its stations agree on it
+    p.name = p.city || (top && (!p.approx || n > p.st.length / 2) ? top : p.country) || 'Somewhere';
+    p.u = unit(p.lat, p.lng);
+    delete p.states;
+    S.byKey.set(p.k, p); S.places.push(p);
+  }
+}
+function applyGenre() {
+  const g = GENRES.find(x => x.id === S.genre);
+  S.view = S.genre === 'all' ? S.places : S.places.map(p => ({ ...p, st: p.st.filter(s => g.re.test(s.tags) || g.re.test(s.name.toLowerCase())) })).filter(p => p.st.length);
+  S.viewByKey = new Map(S.view.map(p => [p.k, p]));
+  if (S.place) S.place = S.viewByKey.get(S.place.k) || S.place;
+}
+const placeOf = s => S.viewByKey?.get(s.k) || S.byKey.get(s.k);
+function nearest(lat, lng, maxDeg, list = S.view) {
+  const u = unit(lat, lng), lim = Math.cos(maxDeg * Math.PI / 180);
+  let best = null, bd = -2;
+  for (const p of list) {
+    const d = p.u[0] * u[0] + p.u[1] * u[1] + p.u[2] * u[2];
+    if (d > bd) { bd = d; best = p; }
+  }
+  return bd >= lim ? best : null;
+}
+
+// ---------- globe ----------
+let world, THREE;
+async function makeGlobe() {
+  THREE = await import('https://esm.sh/three@0.180.0');
+  const Globe = (await import('https://esm.sh/globe.gl@2.46.2?deps=three@0.180.0')).default;
+  const el = $('#globe');
+  world = new Globe(el, { animateIn: true })
+    .width(el.clientWidth).height(el.clientHeight)
+    .backgroundColor('rgba(0,0,0,0)')
+    .backgroundImageUrl(IMG + 'night-sky.png')
+    .showAtmosphere(true).atmosphereColor('#5fd4ff').atmosphereAltitude(0.17)
+    .pointsMerge(true).pointsTransitionDuration(0).pointResolution(6)
+    .pointLat('lat').pointLng('lng').pointAltitude(0.002)
+    .pointRadius(p => p.approx ? 0.18 : Math.min(0.11 + Math.sqrt(p.st.length) * 0.03, 0.34))
+    .pointColor(p => p.approx ? '#9fc4cf' : p.st.length > 25 ? '#ffe0e5' : p.st.length > 5 ? '#ff8d9c' : '#ff5d73')
+    .ringLat('lat').ringLng('lng').ringMaxRadius(d => d.live ? 1.4 : 3.2).ringPropagationSpeed(d => d.live ? 1 : 2.2).ringRepeatPeriod(d => d.live ? 2400 : 1100)
+    .ringColor(d => d.live ? t => `rgba(63,208,201,${0.85 * (1 - t)})` : t => `rgba(255,93,115,${1 - t})`)
+    .arcStartLat(d => d.a.lat).arcStartLng(d => d.a.lng).arcEndLat(d => d.b.lat).arcEndLng(d => d.b.lng)
+    .arcColor(() => ['rgba(63,208,201,0.15)', 'rgba(63,208,201,0.95)']).arcStroke(0.45)
+    .arcDashLength(0.5).arcDashGap(0.15).arcDashInitialGap(1).arcDashAnimateTime(1800).arcsTransitionDuration(0)
+    .htmlLat('lat').htmlLng('lng').htmlAltitude(0.004)
+    .htmlElement(p => { const d = document.createElement('div'); d.className = 'lbl'; d.textContent = p.name; p.el = d; return d; })
+    .onZoom(pov => { hideFarLabels(pov); clearTimeout(settleT); settleT = setTimeout(settle, 420); });
+
+  const tl = new THREE.TextureLoader();
+  const aniso = world.renderer().capabilities.getMaxAnisotropy();
+  const crisp = t => { t.anisotropy = aniso; return t; };
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { dayT: { value: crisp(tl.load(IMG + 'earth-blue-marble.jpg')) }, nightT: { value: crisp(tl.load(IMG + 'earth-night.jpg')) }, waterT: { value: crisp(tl.load(IMG + 'earth-water.png')) }, sun: { value: new THREE.Vector3(1, 0, 0) } },
+    vertexShader: 'varying vec3 vN; varying vec3 vP; varying vec2 vUv; void main(){ vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vUv = uv; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `uniform sampler2D dayT; uniform sampler2D nightT; uniform sampler2D waterT; uniform vec3 sun; varying vec3 vN; varying vec3 vP; varying vec2 vUv;
+      void main(){
+        vec3 N = normalize(vN);
+        float i = dot(N, sun);
+        float k = smoothstep(-0.1, 0.2, i);
+        vec3 tex = texture2D(dayT, vUv).rgb;
+        vec3 day = pow(tex, vec3(0.92)) * (0.62 + 0.45 * max(i, 0.0));               // sun shading gives the sphere depth
+        vec3 night = texture2D(nightT, vUv).rgb * 1.5 + tex * vec3(0.10, 0.16, 0.27); // city lights over moonlit land
+        float water = texture2D(waterT, vUv).r;
+        vec3 V = normalize(cameraPosition - vP);
+        float glint = pow(max(dot(N, normalize(sun + V)), 0.0), 160.0) * water * k;   // sun glint on oceans
+        float dusk = (1.0 - smoothstep(0.0, 0.16, abs(i))) * 0.3;                    // warm band along the day/night line
+        gl_FragColor = vec4(mix(night, day, k) + vec3(1.0, 0.95, 0.85) * glint * 0.45 + vec3(1.0, 0.5, 0.25) * dusk * k, 1.0);
+      }`
+  });
+  world.globeMaterial(mat);
+  const updateSun = () => { const s = sunPos(); const c = world.getCoords(s.lat, s.lng, 0); mat.uniforms.sun.value.set(c.x, c.y, c.z).normalize(); };
+  updateSun(); setInterval(updateSun, 60000);
+  drawBorders().catch(err => console.warn('Borders unavailable:', err.message)); // the globe still works without them
+
+  const ctl = world.controls();
+  ctl.autoRotate = !calm; ctl.autoRotateSpeed = 0.35;
+  ctl.addEventListener('start', () => { ctl.autoRotate = false; $('#hint').style.opacity = 0; $('#reticle').classList.remove('hit'); });
+  // our own picking: merged dots swallow the library's click events, and this matches what the eye sees
+  const tip = $('#tip');
+  let down = null, hoverAt = null, hoverRaf = 0;
+  const local = e => { const r = el.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  el.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: Date.now() }; tip.hidden = true; });
+  el.addEventListener('pointerup', e => {
+    if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6 || Date.now() - down.t > 600) return;
+    const [x, y] = local(e);
+    const p = pick(x, y, e.pointerType === 'touch' ? 26 : 16);
+    if (p) return choose(p);
+    const ll = world.toGlobeCoords(x, y);
+    if (ll) world.pointOfView({ lat: ll.lat, lng: ll.lng }, calm ? 0 : 900);
+  });
+  el.addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse' || e.buttons) { tip.hidden = true; return; }
+    hoverAt = e;
+    hoverRaf ||= requestAnimationFrame(() => {
+      hoverRaf = 0;
+      const [x, y] = local(hoverAt), p = pick(x, y, 14);
+      el.style.cursor = p ? 'pointer' : '';
+      tip.hidden = !p;
+      if (p) { tip.textContent = `${p.name} · ${p.st.length} station${p.st.length > 1 ? 's' : ''}${p.approx ? ' · town not given' : ''}`; tip.style.transform = `translate(${x + 14}px, ${y - 12}px)`; }
+    });
+  });
+  el.addEventListener('pointerleave', () => { tip.hidden = true; el.style.cursor = ''; });
+  new ResizeObserver(() => world.width(el.clientWidth).height(el.clientHeight)).observe(el);
+}
+let settleT, labels = [];
+async function drawBorders() {
+  const [{ mesh }, topo] = await Promise.all([
+    import('https://esm.sh/topojson-client@3.1.0'),
+    fetch('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-50m.json').then(r => r.json())
+  ]);
+  const shape = topo.objects.countries;
+  // one merged line object per style keeps it to two draw calls
+  const lines = (ms, color, opacity) => {
+    const pts = [];
+    for (const line of ms.coordinates) for (let i = 1; i < line.length; i++) {
+      const a = world.getCoords(line[i - 1][1], line[i - 1][0], 0.0012), b = world.getCoords(line[i][1], line[i][0], 0.0012);
+      pts.push(a.x, a.y, a.z, b.x, b.y, b.z);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    return new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthWrite: false }));
+  };
+  world.scene().add(lines(mesh(topo, shape, (a, b) => a === b), '#d8f1ff', 0.6), lines(mesh(topo, shape, (a, b) => a !== b), '#ffffff', 0.3));
+}
+function drawRings() {
+  const hide = G.on && !G.done && S.cur;
+  world.ringsData([...(S.ring ? [S.ring] : []), ...S.live.filter(x => !(hide && x.s === S.cur)).slice(0, 25).map(x => ({ lat: x.s.lat, lng: x.s.lng, live: true }))]);
+}
+async function pulse() {
+  try {
+    const list = await fetch(`${API}/stations/lastclick/80`, { signal: AbortSignal.timeout(9000) }).then(r => r.json());
+    S.live = list.map(x => ({ s: S.byId.get(x.stationuuid), at: Date.parse(x.clicktimestamp_iso8601) })).filter(x => x.s);
+    drawRings();
+    if (S.tab === 'live') renderList();
+  } catch { /* directory unreachable: keep the last pulse */ }
+}
+function hideFarLabels(pov = world.pointOfView()) {
+  const u = unit(pov.lat, pov.lng);
+  for (const p of labels) if (p.el) p.el.style.opacity = p !== S.place && p.u[0] * u[0] + p.u[1] * u[1] + p.u[2] * u[2] > 0.45 ? 1 : 0; // the panel already names the dot in the ring
+}
+// nearest dot to a screen point, measured in pixels, so the ring and taps pick exactly what is drawn there
+function pick(x, y, maxPx) {
+  const ll = world.toGlobeCoords(x, y);
+  if (!ll) return null;
+  const u = unit(ll.lat, ll.lng), lim = Math.cos(Math.min(30, 2 + world.pointOfView().altitude * 8) * Math.PI / 180);
+  let best = null, bd = maxPx * maxPx;
+  for (const p of S.view) {
+    if (p.u[0] * u[0] + p.u[1] * u[1] + p.u[2] * u[2] < lim) continue;
+    const c = world.getScreenCoords(p.lat, p.lng, 0.002);
+    const d = (c.x - x) ** 2 + (c.y - y) ** 2;
+    if (d < bd) { bd = d; best = p; }
+  }
+  return best;
+}
+function choose(p) {
+  const same = p === S.place && !au.paused;
+  flyTo(p);
+  if (!same && !S.locked && !G.on) play(p.st[0]);
+}
+let fuzz;
+function drawFuzz() {
+  // dashed circle = "somewhere in this country/region": these stations gave no town
+  if (fuzz) world.scene().remove(fuzz);
+  const pts = [];
+  for (const p of S.view) if (p.approx) {
+    const r = Math.min(0.5 + Math.sqrt(p.st.length) * 0.05, 2.2), cosLat = Math.max(0.2, Math.cos(p.lat * Math.PI / 180));
+    for (let i = 0; i < 40; i += 2) for (const j of [i, i + 1]) {
+      const a = j / 40 * 2 * Math.PI, c = world.getCoords(p.lat + r * Math.sin(a), p.lng + r * Math.cos(a) / cosLat, 0.0015);
+      pts.push(c.x, c.y, c.z);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  fuzz = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#9fc4cf', transparent: true, opacity: 0.75, depthWrite: false }));
+  world.scene().add(fuzz);
+}
+function drawPoints() {
+  world.pointsData(S.view);
+  drawFuzz();
+  // one label for the biggest place in each of the 28 busiest countries
+  const best = new Map();
+  for (const p of S.view) if (!p.approx && (!best.has(p.cc) || best.get(p.cc).st.length < p.st.length)) best.set(p.cc, p);
+  labels = [];
+  for (const p of [...best.values()].sort((a, b) => b.st.length - a.st.length)) {
+    if (labels.length < 24 && labels.every(q => q.u[0] * p.u[0] + q.u[1] * p.u[1] + q.u[2] * p.u[2] < 0.99)) labels.push(p); // keep labels ~8 degrees apart
+  }
+  world.htmlElementsData(labels);
+  requestAnimationFrame(() => hideFarLabels());
+}
+function flyTo(p, alt) {
+  S.place = p; renderHead(); if (S.tab === 'here') renderList();
+  $('#reticle').classList.add('hit'); hideFarLabels();
+  world.pointOfView({ lat: p.lat, lng: p.lng, altitude: alt ?? Math.min(Math.max(world.pointOfView().altitude, 0.5), 1.8) }, calm ? 0 : 1300);
+}
+function settle() {
+  if (world.controls().autoRotate) return; // idle spin on the start screen
+  const el = $('#globe'), p = pick(el.clientWidth / 2, el.clientHeight / 2, 34); // 34px = the ring's radius plus a little
+  $('#reticle').classList.toggle('hit', !!p);
+  if (!p || p === S.place) return;
+  S.place = p;
+  hideFarLabels();
+  renderHead();
+  if (S.tab === 'here') renderList();
+  if (S.heard && !au.paused && !S.locked && !G.on) play(p.st[0]);
+}
+
+// ---------- rendering ----------
+function renderHead() {
+  const p = S.place;
+  if (!p) return;
+  $('#pname').innerHTML = flag(p.cc) + esc(p.name);
+  const n = `${p.st.length} station${p.st.length > 1 ? 's' : ''}`;
+  $('#pmeta').textContent = p.approx ? `${n} · town not given · ${p.name === p.country ? 'country' : p.name + ', ' + p.country}-wide` : `${n} · ${p.name === p.country ? '' : p.country + ' · '}${skyAt(p.lat, p.lng)}`;
+}
+function stationRow(s, sub, withFlag) {
+  const on = S.cur === s && !G.on ? ' on' : '';
+  return `<li><button class="row${on}" data-id="${esc(s.id)}">${logoHTML(s)}<span class="txt"><b>${esc(s.name)}</b><small>${withFlag ? flag(s.cc) : ''}${esc(sub)}</small></span>${S.favs.has(s.id) ? heartSVG : ''}</button></li>`;
+}
+const subTags = s => [s.tags.split(',').slice(0, 3).join(', '), s.codec !== 'UNKNOWN' ? s.codec + (s.kbps ? ' ' + s.kbps + 'k' : '') : ''].filter(Boolean).join(' · ');
+const subWhere = s => `${placeOf(s)?.name || s.country}${s.country && placeOf(s)?.name !== s.country ? ', ' + s.country : ''}`;
+function renderList() {
+  const L = $('#list');
+  let html = '';
+  if (S.tab === 'here') {
+    const p = S.place;
+    if (!p) html = '<li class="empty">Tap a dot on the globe, or drag one into the ring.</li>';
+    else {
+      html = (p.approx ? `<li class="note">These stations only told the directory their ${p.name === p.country ? 'country' : 'region'}, not their town, so they share one dot in the middle of ${esc(p.name)}.</li>` : '') + p.st.map(s => stationRow(s, subTags(s))).join('');
+      const seen = new Set([p.name]);
+      const near = S.view.filter(x => x !== p && !x.approx).map(x => [x, x.u[0] * p.u[0] + x.u[1] * p.u[1] + x.u[2] * p.u[2]]).sort((a, b) => b[1] - a[1]).filter(([x]) => !seen.has(x.name) && seen.add(x.name)).slice(0, 8);
+      html += `<li class="sec">Nearby</li><li class="chips">${near.map(([x]) => `<button data-place="${esc(x.k)}">${esc(x.name)} <small>${x.st.length}</small></button>`).join('')}</li>`;
+    }
+  } else if (S.tab === 'favs') {
+    const list = [...S.favs].map(id => S.byId.get(id)).filter(Boolean);
+    html = list.length ? list.map(s => stationRow(s, subWhere(s), 1)).join('') : '<li class="empty">Tap the heart on anything you like. Favourites stay in this browser.</li>';
+  } else if (S.tab === 'recent') {
+    const list = S.recent.map(id => S.byId.get(id)).filter(Boolean);
+    const pp = [...S.passport];
+    html = `<li class="sec">Passport: ${pp.length} countr${pp.length === 1 ? 'y' : 'ies'} heard${G.best ? ` · mystery best streak ${G.best}` : ''}</li><li class="pass">${pp.map(cc => `<span title="${esc(niceCountry(cc, cc))}">${flag(cc)}</span>`).join('')}</li><li class="sec">Recently played</li>`;
+    html += list.length ? list.map(s => stationRow(s, subWhere(s), 1)).join('') : '<li class="empty">Nothing yet. Press play.</li>';
+  } else if (S.tab === 'live') {
+    const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m + ' min ago'; };
+    html = '<li class="sec">What people around the world just tuned in to</li>' + (S.live.length ? S.live.map(x => stationRow(x.s, `${ago(x.at)} · ${subWhere(x.s)}`, 1)).join('') : '<li class="empty">Listening for the world… (needs the live directory)</li>');
+  } else if (S.tab === 'countries') {
+    const by = new Map();
+    for (const p of S.view) { const c = by.get(p.cc) || { cc: p.cc, name: p.country, n: 0, top: p }; c.n += p.st.length; if ((c.top.approx && !p.approx) || (p.approx === c.top.approx && p.st.length > c.top.st.length)) c.top = p; by.set(p.cc, c); } // fly to the biggest real town, not the 'town unknown' centre
+    html = [...by.values()].sort((a, b) => a.name.localeCompare(b.name)).map(c => `<li><button class="row" data-place="${esc(c.top.k)}"><span class="txt"><b>${flag(c.cc)}${esc(c.name)}</b><small>${c.n} station${c.n > 1 ? 's' : ''}</small></span></button></li>`).join('');
+  } else {
+    const words = S.q.toLowerCase().split(/\s+/).filter(Boolean);
+    const places = S.view.filter(p => words.every(w => (p.name + ' ' + p.country).toLowerCase().includes(w)))
+      .sort((a, b) => b.st.length - a.st.length).filter((p, i, a) => a.findIndex(q => q.name === p.name && q.cc === p.cc) === i).slice(0, 8);
+    const sts = S.all.filter(s => words.every(w => s.hay.includes(w))).sort((a, b) => b.votes - a.votes).slice(0, 80);
+    if (places.length) html += `<li class="sec">Places</li><li class="chips">${places.map(p => `<button data-place="${esc(p.k)}">${flag(p.cc)}${esc(p.name)} <small>${p.st.length}</small></button>`).join('')}</li>`;
+    html += sts.length ? `<li class="sec">Stations</li>` + sts.map(s => stationRow(s, subWhere(s), 1)).join('') : places.length ? '' : '<li class="empty">No match. Try a city, a country or a genre like “jazz”.</li>';
+  }
+  L.innerHTML = html;
+}
+function setTab(t) {
+  S.tab = t;
+  for (const b of document.querySelectorAll('#tabs [data-tab]')) b.setAttribute('aria-selected', b.dataset.tab === t);
+  renderList();
+}
+function renderNow() {
+  const s = S.cur;
+  if (!s) return;
+  if (G.on && !G.done) {
+    $('#nname').textContent = 'Mystery station';
+    $('#nwhere').textContent = 'Somewhere on Earth. Where?';
+    $('#nlogo').outerHTML = '<span class="logo" id="nlogo" style="background:var(--card);color:var(--ink)">?</span>';
+    $('#fav').setAttribute('aria-pressed', false);
+    document.title = 'Mystery station · Globe radio';
+    return;
+  }
+  $('#nname').textContent = s.name;
+  $('#nwhere').innerHTML = flag(s.cc) + esc(`${subWhere(s)} · ${subTags(s)}`);
+  $('#nlogo').outerHTML = logoHTML(s).replace('class="logo"', 'class="logo" id="nlogo"');
+  $('#fav').setAttribute('aria-pressed', S.favs.has(s.id));
+  document.title = `${s.name} · Globe radio`;
+}
+function setState(st) {
+  document.body.classList.toggle('playing', st === 'playing');
+  document.body.classList.toggle('tuning', st === 'tuning');
+  const playing = st === 'playing' || st === 'tuning';
+  $('#playIcon').innerHTML = playing ? '<path d="M7 4h3.5v16H7zM13.5 4H17v16h-3.5z"/>' : '<path d="M7 4.5v15l13-7.5z"/>';
+  $('#play').setAttribute('aria-label', playing ? 'Pause' : 'Play');
+  if ('mediaSession' in navigator) navigator.mediaSession.playbackState = playing ? 'playing' : 'paused';
+}
+
+// ---------- playback ----------
+let watchdog;
+function play(s) {
+  if (!s) return;
+  const token = ++S.token;
+  const from = S.cur && placeOf(S.cur);
+  S.cur = s; S.heard = true;
+  const p = placeOf(s);
+  if (p && from && from.k !== p.k && !G.on) {
+    S.hops = [...S.hops, { a: from, b: p }].slice(-6);
+    world.arcsData(S.hops);
+  }
+  S.ring = p && !G.on ? p : null; drawRings();
+  setState('tuning');
+  renderNow();
+  if (S.tab !== 'search') renderList();
+  if (!G.on) location.replace('#s-' + s.id);
+  au.src = s.url;
+  au.play().catch(e => { if (token === S.token && e.name === 'NotAllowedError') { setState('paused'); toast('Press play to start listening'); } });
+  // ask the live directory for the current stream address (also counts the listen); used if the saved one fails
+  s.live = fetch(`${API}/url/${encodeURIComponent(s.id)}`, { signal: AbortSignal.timeout(9000) }).then(r => r.json()).then(j => j.url).catch(() => null);
+  clearTimeout(watchdog);
+  watchdog = setTimeout(() => { if (token === S.token && au.readyState < 3) failed(token); }, 15000);
+  if ('mediaSession' in navigator) {
+    navigator.mediaSession.metadata = G.on ? new MediaMetadata({ title: 'Mystery station', album: 'Globe radio' }) : new MediaMetadata({ title: s.name, artist: subWhere(s), album: 'Globe radio', artwork: s.logo ? [{ src: s.logo }] : [] });
+  }
+}
+async function failed(token) {
+  if (token !== S.token) return;
+  const s = S.cur;
+  const live = await s.live;
+  if (token !== S.token) return;
+  if (live && live !== s.url && !s.retried && (!secure || live.startsWith('https:'))) {
+    s.retried = true; s.url = live; au.src = live; au.play().catch(() => {});
+    return;
+  }
+  S.tries++;
+  if (G.on && !G.done) { toast('That one was off air. New mystery…'); return round(); }
+  if (S.tries <= 3) { toast(`${s.name} is off air. Trying the next one…`); step(1); }
+  else { S.tries = 0; setState('paused'); toast(`${s.name} is off air right now. Try another dot.`); }
+}
+au.addEventListener('playing', () => {
+  clearTimeout(watchdog); S.tries = 0; setState('playing');
+  const s = S.cur;
+  S.recent = [s.id, ...S.recent.filter(id => id !== s.id)].slice(0, 40); store.set('recent', S.recent);
+  if (s.cc && !S.passport.has(s.cc) && !G.on) { S.passport.add(s.cc); store.set('passport', [...S.passport]); if (S.passport.size > 1) toast(`New passport stamp: ${s.country}. ${S.passport.size} countries heard.`); }
+  if (S.tab === 'recent') renderList();
+});
+au.addEventListener('error', () => { if (au.getAttribute('src')) failed(S.token); });
+au.addEventListener('waiting', () => setState('tuning'));
+au.addEventListener('pause', () => setState('paused'));
+function toggle() {
+  if (!S.cur) { const p = S.place || S.view[0]; return play(p.st[0]); }
+  if (au.paused) { au.src = S.cur.url; setState('tuning'); au.play().catch(() => {}); }
+  else { au.pause(); au.removeAttribute('src'); au.load(); setState('paused'); } // drop the stream so it doesn't buffer in the background
+}
+function listNow() {
+  if (S.tab === 'here' && S.place) return S.place.st;
+  if (S.tab === 'favs') return [...S.favs].map(id => S.byId.get(id)).filter(Boolean);
+  const p = S.cur && placeOf(S.cur);
+  return p ? p.st : [];
+}
+function step(dir) {
+  const list = listNow();
+  if (!list.length) return random();
+  const i = list.indexOf(S.cur);
+  play(list[(i + dir + list.length) % list.length]);
+}
+function random() {
+  if (G.on) game(false);
+  const p = S.view[Math.floor(Math.random() * S.view.length)];
+  flyTo(p);
+  play(p.st[Math.floor(Math.random() * Math.min(p.st.length, 5))]);
+}
+
+// ---------- timers: wander and sleep ----------
+const CYCLE = { wander: [0, 1, 3, 5], sleep: [0, 15, 30, 60] };
+setInterval(() => {
+  const now = Date.now();
+  if (S.wanderMin && !G.on) {
+    const left = Math.max(0, Math.round((S.wanderAt - now) / 1000));
+    $('#wlab').textContent = left > 59 ? Math.ceil(left / 60) + 'm' : left + 's';
+    if (left === 0) { S.wanderAt = now + S.wanderMin * 60000; const c = S.cur?.cc; let p, n = 0; do { p = S.view[Math.floor(Math.random() * S.view.length)]; } while (p.cc === c && ++n < 20); flyTo(p); play(p.st[0]); }
+  }
+  if (S.sleepMin) {
+    const left = S.sleepAt - now;
+    $('#slab').textContent = Math.ceil(left / 60000) + 'm';
+    if (left < 20000 && !au.paused) au.volume = Math.max(0, $('#vol').value * left / 20000);
+    if (left <= 0) { au.pause(); au.volume = $('#vol').value; S.sleepMin = 0; $('#slab').textContent = ''; $('#sleep').setAttribute('aria-pressed', false); toast('Sleep timer: good night.'); }
+  }
+}, 1000);
+function cycle(kind) {
+  const key = kind + 'Min', opts = CYCLE[kind];
+  S[key] = opts[(opts.indexOf(S[key]) + 1) % opts.length];
+  S[kind + 'At'] = Date.now() + S[key] * 60000;
+  $('#' + kind).setAttribute('aria-pressed', !!S[key]);
+  $(kind === 'wander' ? '#wlab' : '#slab').textContent = '';
+  if (kind === 'sleep' && !S[key]) au.volume = $('#vol').value;
+  toast(S[key] ? (kind === 'wander' ? `Wander on: new country every ${S[key]} min` : `Sleep in ${S[key]} min`) : (kind === 'wander' ? 'Wander off' : 'Sleep timer off'));
+  if (kind === 'wander' && S[key] && (au.paused || !S.cur)) random();
+}
+
+// ---------- mystery radio game ----------
+const G = { on: false, done: false, place: null, streak: 0, best: store.get('best', 0) };
+function round() {
+  const countries = [...new Set(S.places.map(p => p.cc))].filter(Boolean);
+  const pick = () => countries[Math.floor(Math.random() * countries.length)];
+  const cc = pick(), opts = new Set([cc]);
+  while (opts.size < 4) opts.add(pick());
+  const places = S.places.filter(p => p.cc === cc);
+  G.place = places[Math.floor(Math.random() * places.length)];
+  G.cc = cc; G.done = false;
+  $('#gq').textContent = 'Where in the world is this?';
+  $('#gsub').textContent = 'Listen, then pick the country.';
+  $('#opts').innerHTML = [...opts].sort(() => Math.random() - 0.5).map(c => `<button data-cc="${esc(c)}">${flag(c)}${esc(niceCountry(c, c))}</button>`).join('');
+  $('#gnext').textContent = 'Skip';
+  S.ring = null; drawRings();
+  play(G.place.st[Math.floor(Math.random() * Math.min(3, G.place.st.length))]);
+}
+function answer(cc) {
+  if (G.done) return;
+  G.done = true;
+  const ok = cc === G.cc;
+  G.streak = ok ? G.streak + 1 : 0;
+  if (G.streak > G.best) { G.best = G.streak; store.set('best', G.best); }
+  for (const b of document.querySelectorAll('#opts button')) b.className = b.dataset.cc === G.cc ? 'right' : b.dataset.cc === cc ? 'wrong' : '';
+  $('#gq').textContent = ok ? 'Spot on!' : 'Not quite.';
+  $('#gsub').textContent = `${S.cur.name}, ${subWhere(S.cur)}`;
+  $('#gscore').textContent = `Streak ${G.streak} · best ${G.best}`;
+  $('#gnext').textContent = 'Next round';
+  flyTo(placeOf(S.cur), 1.1);
+  S.ring = placeOf(S.cur); drawRings();
+  location.replace('#s-' + S.cur.id);
+  renderNow();
+}
+function game(on) {
+  G.on = on;
+  $('#game').hidden = !on;
+  $('#mystery').setAttribute('aria-pressed', on);
+  if (on) { if (S.wanderMin) cycle('wander'); $('#gscore').textContent = `Streak ${G.streak} · best ${G.best}`; world.pointOfView({ altitude: 2.6 }, 900); round(); }
+  else { G.done = true; renderNow(); if (S.cur) { S.ring = placeOf(S.cur); drawRings(); } }
+}
+$('#mystery').onclick = () => game(!G.on);
+$('#gquit').onclick = () => game(false);
+$('#gnext').onclick = round;
+$('#opts').onclick = e => { const b = e.target.closest('[data-cc]'); if (b) answer(b.dataset.cc); };
+$('#lock').onclick = () => {
+  S.locked = !S.locked;
+  $('#lock').setAttribute('aria-pressed', S.locked);
+  $('#shackle').setAttribute('d', S.locked ? 'M8 11V7a4 4 0 0 1 8 0v4' : 'M8 11V7a4 4 0 0 1 7.5-2');
+  toast(S.locked ? 'Station locked. Explore freely.' : 'Unlocked. Spinning tunes again.');
+};
+
+// ---------- events ----------
+$('#play').onclick = toggle;
+$('#next').onclick = () => step(1);
+$('#prev').onclick = () => step(-1);
+$('#rand').onclick = random;
+$('#wander').onclick = () => cycle('wander');
+$('#sleep').onclick = () => cycle('sleep');
+$('#fav').onclick = () => {
+  const s = S.cur; if (!s) return;
+  S.favs.has(s.id) ? S.favs.delete(s.id) : S.favs.add(s.id);
+  store.set('favs', [...S.favs]); renderNow(); renderList();
+  toast(S.favs.has(s.id) ? 'Saved to favourites' : 'Removed from favourites', 1600);
+};
+$('#share').onclick = async () => {
+  if (!S.cur) return toast('Play something first');
+  const url = location.href.split('#')[0] + '#s-' + S.cur.id;
+  try { await navigator.clipboard.writeText(url); toast('Link copied'); } catch { toast(url, 8000); }
+};
+$('#vol').oninput = e => { au.volume = +e.target.value; store.set('vol', au.volume); };
+$('#zin').onclick = () => { const v = world.pointOfView(); world.pointOfView({ altitude: Math.max(0.15, v.altitude * 0.6) }, 500); };
+$('#zout').onclick = () => { const v = world.pointOfView(); world.pointOfView({ altitude: Math.min(4, v.altitude * 1.6) }, 500); };
+$('#sheetBtn').onclick = () => document.body.classList.toggle('min');
+$('#tabs').onclick = e => { const t = e.target.closest('[data-tab]'); if (t) setTab(t.dataset.tab); };
+$('#tabs').addEventListener('keydown', e => {
+  if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+  e.preventDefault(); e.stopPropagation();
+  const tabs = [...document.querySelectorAll('#tabs [data-tab]:not([hidden])')], i = tabs.indexOf(document.activeElement);
+  const t = tabs[(i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
+  t.focus(); setTab(t.dataset.tab);
+});
+$('#list').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.place) { const p = S.viewByKey.get(b.dataset.place) || S.byKey.get(b.dataset.place); flyTo(p, S.tab === 'countries' ? 1.2 : undefined); if (S.heard && !au.paused && !S.locked && !G.on) play(p.st[0]); if (S.tab !== 'here') setTab('here'); return; }
+  const s = S.byId.get(b.dataset.id); if (!s) return;
+  if (G.on) game(false);
+  if (S.tab !== 'here') { const p = placeOf(s); if (p) flyTo(p); }
+  play(s);
+};
+$('#genres').innerHTML = GENRES.map(g => `<button type="button" data-g="${g.id}" aria-pressed="${g.id === 'all'}">${esc(g.label)}</button>`).join('');
+$('#genres').onclick = e => {
+  const b = e.target.closest('[data-g]'); if (!b) return;
+  S.genre = b.dataset.g;
+  for (const x of document.querySelectorAll('#genres button')) x.setAttribute('aria-pressed', x === b);
+  applyGenre(); drawPoints(); renderHead(); renderList(); renderFoot();
+};
+let qT;
+$('#q').oninput = e => { clearTimeout(qT); qT = setTimeout(() => { S.q = e.target.value.trim(); const t = $('#tabs [data-tab=search]'); t.hidden = !S.q; setTab(S.q ? 'search' : 'here'); }, 180); };
+$('#search').onsubmit = e => { e.preventDefault(); const b = $('#list button'); if (b) b.click(); };
+$('#near').onclick = () => {
+  if (!navigator.geolocation) return toast('Location is not available in this browser');
+  toast('Finding stations near you…');
+  navigator.geolocation.getCurrentPosition(
+    pos => { const p = nearest(pos.coords.latitude, pos.coords.longitude, 30, S.view.filter(x => !x.approx)); if (p) { flyTo(p, 0.6); toast(`Closest: ${p.name}`); } else toast('No stations near you yet'); },
+    () => toast('Location was blocked. Search for your city instead.'), { timeout: 10000 });
+};
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input') || e.metaKey || e.ctrlKey || e.altKey) { if (e.key === 'Escape') e.target.blur(); return; }
+  const k = e.key.toLowerCase();
+  if (k === ' ' && e.target.closest('button')) return; // let the focused button handle space
+  const map = { ' ': toggle, n: () => step(1), p: () => step(-1), r: random, f: () => $('#fav').click(), w: () => cycle('wander'), g: () => game(!G.on), l: () => $('#lock').click(), '/': () => $('#q').focus(), arrowright: () => step(1), arrowleft: () => step(-1) };
+  if (map[k]) { e.preventDefault(); map[k](); }
+});
+if ('mediaSession' in navigator) {
+  navigator.mediaSession.setActionHandler('play', toggle);
+  navigator.mediaSession.setActionHandler('pause', toggle);
+  navigator.mediaSession.setActionHandler('nexttrack', () => step(1));
+  navigator.mediaSession.setActionHandler('previoustrack', () => step(-1));
+}
+function renderFoot() {
+  const countries = new Set(S.view.map(p => p.cc)).size;
+  const n = S.view.reduce((a, p) => a + p.st.length, 0);
+  $('#foot').innerHTML = `${n.toLocaleString()} stations · ${S.view.length.toLocaleString()} places · ${countries} countries<br>Station list from <a href="https://www.radio-browser.info" target="_blank" rel="noopener">Radio Browser</a>, saved ${esc(fmtDate(S.built))}. Town names from <a href="https://www.geonames.org" target="_blank" rel="noopener">GeoNames</a>. Streams play live from each broadcaster.`;
+}
+
+// ---------- start ----------
+function homePlace() {
+  const fromHash = location.hash.startsWith('#s-') && S.byId.get(location.hash.slice(3));
+  if (fromHash) return { s: fromHash, p: placeOf(fromHash) };
+  const region = navigator.languages.map(l => l.split('-')[1]).find(r => r && r.length === 2)?.toUpperCase();
+  const tzLng = -new Date().getTimezoneOffset() / 4; // 15 degrees per hour of offset
+  const inZone = p => Math.abs(((p.lng - tzLng + 540) % 360) - 180) < 10;
+  const big = S.view.filter(p => !p.approx).sort((a, b) => b.st.length - a.st.length);
+  return { p: big.find(p => p.cc === region && inZone(p)) || big.find(inZone) || big[Math.floor(Math.random() * 30)] };
+}
+try {
+  const msg = $('#loadmsg');
+  msg.textContent = 'Loading 23,000 stations and the globe (about 7 MB)…';
+  await Promise.all([loadScript('stations.js'), makeGlobe()]);
+  S.built = window.STATIONS.built;
+  buildPlaces(window.STATIONS);
+  delete window.STATIONS;
+  applyGenre(); drawPoints(); renderFoot();
+  const { s, p } = homePlace();
+  S.place = p; renderHead(); renderList();
+  world.pointOfView({ lat: p.lat, lng: p.lng - 25, altitude: 2.4 }, 0);
+  pulse(); setInterval(pulse, 60000);
+  if (s) { S.cur = s; renderNow(); $('#nwhere').textContent = 'Shared station. Press play to listen.'; }
+  $('#loadmsg').textContent = `${S.all.length.toLocaleString()} live stations ready. First stop: ${s ? s.name : p.name}.`;
+  $('#start').hidden = false;
+  $('#go').focus();
+  $('#loading').classList.add('ready');
+  const close = () => { $('#loading').classList.add('done'); world.controls().autoRotate = false; flyTo(p, 1.6); };
+  $('#go').onclick = () => { close(); play(s || p.st[0]); };
+  $('#look').onclick = close;
+} catch (err) {
+  $('#loadmsg').textContent = 'Could not load: ' + err.message + '. Check your connection and refresh.';
+  console.error(err);
+}
+}
+</script>
+</body>
+</html>
